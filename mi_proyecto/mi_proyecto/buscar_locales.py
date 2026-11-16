@@ -13,7 +13,7 @@ CARPETA = RAIZ if (RAIZ / 'views.py').exists() else RAIZ / 'mi_proyecto'
 LOCALES = CARPETA / 'locales.csv'
 MENUS = CARPETA / 'menus.csv'
 
-CAMPUS = (-33.4985, -70.6165)           # USM San Joaquín (aproximado)
+CAMPUS = (-33.4906, -70.6181)           # USM San Joaquín (aproximado)
 RADIO = int(sys.argv[1]) if len(sys.argv) > 1 else 1500   # metros
 SERVIDORES = ["https://overpass-api.de/api/interpreter",
               "https://overpass.kumi.systems/api/interpreter"]

@@ -18,7 +18,7 @@ CSV_LOCALES = BASE / 'locales.csv'
 CSV_MENUS = BASE / 'menus.csv'
 CACHE_GEO = BASE / 'geocache.json'
 VIEWBOX = "-70.75,-33.40,-70.50,-33.60"   # zona amplia de Santiago
-CAMPUS = (-33.4985, -70.6165)              # USM San Joaquín (aproximado)
+CAMPUS = (-33.4906, -70.6181)              # USM San Joaquín (aproximado)
 MOMENTOS = ("desayuno", "almuerzo", "cena")
 
 
