@@ -1,7 +1,9 @@
 import csv
+import heapq
 import io
 import itertools
 import json
+import math
 import re
 import time
 import urllib.parse
@@ -16,6 +18,7 @@ CSV_LOCALES = BASE / 'locales.csv'
 CSV_MENUS = BASE / 'menus.csv'
 CACHE_GEO = BASE / 'geocache.json'
 VIEWBOX = "-70.75,-33.40,-70.50,-33.60"   # zona amplia de Santiago
+CAMPUS = (-33.4985, -70.6165)              # USM San Joaquín (aproximado)
 MOMENTOS = ("desayuno", "almuerzo", "cena")
 
 
@@ -34,6 +37,16 @@ def _num(s):
         return float(s)
     except ValueError:
         return None
+
+
+def _distancia_m(lat, lon):
+    """Distancia en línea recta (metros) desde el campus, fórmula de Haversine."""
+    if lat is None or lon is None:
+        return None
+    p1, p2 = math.radians(CAMPUS[0]), math.radians(lat)
+    dp, dl = p2 - p1, math.radians(lon - CAMPUS[1])
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return int(2 * 6371000 * math.asin(math.sqrt(a)))
 
 
 def _precio(p):
@@ -164,6 +177,8 @@ def _cumple_tipo(p, tipo):
         return True
     if tipo == 'vegetariano':
         return p['tipo'] in ('vegetariano', 'vegano')
+    if tipo == 'sin_gluten':   # plato con alérgenos declarados y sin gluten (o marcado sin_gluten)
+        return p['tipo'] == 'sin_gluten' or (p['alergenos'] is not None and 'gluten' not in p['alergenos'])
     return p['tipo'] == tipo   # vegano y sin_gluten: solo si el plato está marcado así
 
 
@@ -190,6 +205,7 @@ def buscar_alternativas(request):
     tipo_filtro = request.GET.get('tipo', '').strip().lower()
     alergeno_filtro = _lista_param(request.GET.get('alergeno', ''))
     momento_filtro = request.GET.get('momento', '').strip().lower()
+    orden = request.GET.get('orden', 'precio').strip().lower()   # precio | cercania
 
     resultados = []
     for e in cargar_locales():
@@ -204,12 +220,18 @@ def buscar_alternativas(request):
             'latitud': e['lat'], 'longitud': e['lon'],
             'plato': " · ".join(f"{p['nombre']} {_precio(p['precio'])}" for p in platos),
             'platos': [{'nombre': p['nombre'], 'precio': p['precio'], 'kcal': p['kcal'],
-                        'prot': p['prot'], 'compartir': p['compartir']} for p in platos],
+                        'prot': p['prot'], 'compartir': p['compartir'], 'tipo': p['tipo'],
+                        'alergenos': p['alergenos']} for p in platos],   # None = alérgenos sin declarar
+            'distancia_m': _distancia_m(e['lat'], e['lon']),
             'precio': platos[0]['precio'], 'tipo_alimentacion': e['categoria'],
             'info_nutricional': ({'calorias': con_dato['kcal'], 'proteinas': con_dato['prot']}
                                  if con_dato else None),
         })
 
+    if orden == 'cercania':
+        resultados.sort(key=lambda r: (r['distancia_m'] is None, r['distancia_m'] or 0))
+    else:
+        resultados.sort(key=lambda r: r['precio'])
     return JsonResponse({'status': 'ok', 'resultados': resultados})
 
 
@@ -220,6 +242,7 @@ def menu_diario(request):
     objetivo = _entero(request.GET.get('kcal', 2000), 2000)
     tipo = request.GET.get('tipo', '').strip().lower()
     alergeno = _lista_param(request.GET.get('alergeno', ''))
+    variante = _entero(request.GET.get('variante', 0), 0)   # 0 = mejor combinación, 1 = otra, ...
 
     candidatos = {m: [] for m in MOMENTOS}
     for e in cargar_locales():
@@ -229,43 +252,60 @@ def menu_diario(request):
             for m in p['momento']:
                 candidatos[m].append({
                     'lugar': e['lugar'], 'direccion': e['direccion'], 'plato': p['nombre'],
-                    'precio': p['precio'], 'kcal': p['kcal'], 'prot': p['prot']})
-
-    # con muchos locales se limita la búsqueda para que siga siendo rápida
-    for m in MOMENTOS:
-        c = sorted(candidatos[m], key=lambda x: x['kcal'])
-        if len(c) > 40:
-            paso = len(c) / 40
-            c = [c[int(i * paso)] for i in range(40)]
-        candidatos[m] = c
+                    'precio': p['precio'], 'kcal': p['kcal'], 'prot': p['prot'],
+                    'latitud': e['lat'], 'longitud': e['lon'],
+                    'distancia_m': _distancia_m(e['lat'], e['lon'])})
 
     disponibles = [m for m in MOMENTOS if candidatos[m]]
     faltan = [m for m in MOMENTOS if not candidatos[m]]
+    # el mínimo se calcula con TODOS los candidatos, antes de recortar
     minimo = sum(min(c['precio'] for c in candidatos[m]) for m in disponibles)
 
-    mejor = None
+    # con muchos platos se limita la búsqueda para que siga siendo rápida, pero siempre se
+    # conservan los más baratos (para no decir "no alcanza" cuando sí hay un menú posible)
+    for m in MOMENTOS:
+        todos = sorted(candidatos[m], key=lambda x: x['kcal'])
+        if len(todos) > 60:
+            paso = len(todos) / 40
+            elegidos = [todos[int(i * paso)] for i in range(40)]
+            elegidos += sorted(todos, key=lambda x: x['precio'])[:20]
+            todos = elegidos
+        candidatos[m] = todos
+
+    def _clave(combo):
+        precio = sum(c['precio'] for c in combo)
+        kcal = sum(c['kcal'] for c in combo)
+        repetidos = len(combo) - len({c['plato'] for c in combo})   # prefiere platos distintos
+        return (repetidos, abs(objetivo - kcal), precio)
+
+    mejores = []
     if disponibles:
-        for combo in itertools.product(*(candidatos[m] for m in disponibles)):
-            precio = sum(c['precio'] for c in combo)
-            if precio > presupuesto:
-                continue
-            kcal = sum(c['kcal'] for c in combo)
-            repetidos = len(combo) - len({c['plato'] for c in combo})
-            clave = (repetidos, abs(objetivo - kcal), precio)
-            if mejor is None or clave < mejor[0]:
-                mejor = (clave, combo)
+        posibles = (c for c in itertools.product(*(candidatos[m] for m in disponibles))
+                    if sum(x['precio'] for x in c) <= presupuesto)
+        huellas = []
+        for combo in heapq.nsmallest(400, posibles, key=_clave):
+            huella = frozenset((c['lugar'], c['plato']) for c in combo)
+            # cada variante debe cambiar al menos 2 platos respecto de las anteriores
+            if all(len(huella ^ h) >= 4 for h in huellas):
+                huellas.append(huella)
+                mejores.append(combo)
+            if len(mejores) == 8:
+                break
+
+    mejor = mejores[variante % len(mejores)] if mejores else None
 
     comidas = {m: None for m in MOMENTOS}
     totales = {'precio': 0, 'kcal': 0, 'prot': 0}
     if mejor:
-        for m, c in zip(disponibles, mejor[1]):
+        for m, c in zip(disponibles, mejor):
             comidas[m] = c
-        totales = {'precio': sum(c['precio'] for c in mejor[1]),
-                   'kcal': sum(c['kcal'] for c in mejor[1]),
-                   'prot': sum(c['prot'] or 0 for c in mejor[1])}
+        totales = {'precio': sum(c['precio'] for c in mejor),
+                   'kcal': sum(c['kcal'] for c in mejor),
+                   'prot': sum(c['prot'] or 0 for c in mejor)}
 
     return JsonResponse({
         'status': 'ok', 'comidas': comidas, 'totales': totales, 'objetivo_kcal': objetivo,
         'diferencia_kcal': objetivo - totales['kcal'], 'presupuesto': presupuesto,
         'sin_opciones': faltan, 'hay_menu': mejor is not None, 'presupuesto_minimo': minimo,
+        'variantes': len(mejores), 'variante': (variante % len(mejores)) if mejores else 0,
     })

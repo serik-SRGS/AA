@@ -1,442 +1,787 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GEOFIT - Alimentación Saludable USM</title>
+    <title>GEOFIT · Alimentación saludable USM San Joaquín</title>
+    <meta name="color-scheme" content="light dark">
+    <script>
+        // Aplica el tema guardado antes de pintar la página (evita el parpadeo)
+        try { document.documentElement.dataset.theme = localStorage.getItem('geofit-tema') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+    </script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            50: '#f0fdf4',
-                            100: '#dcfce7',
-                            500: '#22c55e',
-                            600: '#16a34a',
-                            700: '#15803d',
-                            900: '#14532d',
-                        }
-                    }
-                }
-            }
+    <style>
+        /* ====================== Tema (colores de la presentación: azul marino + verde oliva) ====================== */
+        :root {
+            --bg: #f8f6f1;
+            --surface: #ffffff;
+            --surface-2: #f1f1de;
+            --text: #16384f;
+            --muted: #5d7688;
+            --primary: #17506f;
+            --primary-contrast: #ffffff;
+            --accent: #7d8c1a;
+            --accent-soft: #b9d36b;
+            --border: #e2e5d8;
+            --shadow: 0 1px 2px rgba(23, 80, 111, .06), 0 6px 20px rgba(23, 80, 111, .07);
+            --vegano: #2e8b3d;
+            --vegetariano: #c97b12;
+            --singluten: #2b78b0;
+            --alerta: #b8432d;
+            --ok: #2e8b3d;
+            --des: #b07d0d;
+            --radius: 16px;
         }
-    </script>
+        [data-theme="dark"] {
+            --bg: #0d1a22;
+            --surface: #14252f;
+            --surface-2: #1b3240;
+            --text: #e8f0f4;
+            --muted: #9db3c1;
+            --primary: #7fbbe0;
+            --primary-contrast: #0d1a22;
+            --accent: #b9d36b;
+            --accent-soft: #7d8c1a;
+            --border: #28444f;
+            --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .35);
+            --vegano: #6fd17f;
+            --vegetariano: #f0b04f;
+            --singluten: #70b8ee;
+            --alerta: #ff8f78;
+            --ok: #6fd17f;
+            --des: #e0a526;
+        }
+
+        * { box-sizing: border-box; }
+        html { -webkit-text-size-adjust: 100%; }
+        body {
+            margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+            background: var(--bg); color: var(--text);
+            font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            transition: background .25s, color .25s;
+        }
+        h1, h2, h3, h4, p { margin: 0; }
+        button, input, select { font: inherit; color: inherit; }
+        button { cursor: pointer; }
+        :focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; border-radius: 8px; }
+        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .hidden { display: none !important; }
+
+        /* ---------- Encabezado ---------- */
+        header.top {
+            position: sticky; top: 0; z-index: 1000;
+            background: color-mix(in srgb, var(--surface) 92%, transparent);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--border);
+        }
+        .top-in { max-width: 1320px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; text-align: left; }
+        .brand-mark {
+            width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+            background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; font-weight: 800; font-size: 20px;
+            box-shadow: 0 4px 12px rgba(23, 80, 111, .25);
+        }
+        .brand-name { font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--primary); }
+        .brand-name b { color: var(--accent); }
+        .brand-sub { display: block; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+        nav.tabs { margin-left: auto; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+        .tab {
+            border: 0; background: transparent; padding: 8px 14px; border-radius: 10px; font-weight: 600; color: var(--muted);
+            transition: background .15s, color .15s;
+        }
+        .tab:hover { background: var(--surface-2); color: var(--text); }
+        .tab[aria-current="page"] { background: var(--surface-2); color: var(--primary); font-weight: 800; }
+        .theme-btn {
+            border: 1px solid var(--border); background: var(--surface); width: 40px; height: 40px; border-radius: 12px;
+            display: grid; place-items: center; font-size: 18px; transition: transform .15s, background .15s;
+        }
+        .theme-btn:hover { transform: rotate(12deg); background: var(--surface-2); }
+
+        main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 20px; }
+
+        /* ---------- Tarjetas base ---------- */
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+        .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+        /* ---------- Buscar ---------- */
+        .buscar { display: grid; grid-template-columns: minmax(340px, 440px) 1fr; gap: 20px; align-items: start; }
+        .panel { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+        .panel h2 { font-size: 22px; letter-spacing: -.01em; color: var(--primary); }
+        .panel .lead { color: var(--muted); font-size: 13px; margin-top: 2px; }
+        .field > .eyebrow, .field > label.eyebrow { display: block; margin-bottom: 8px; }
+        .money { display: flex; justify-content: space-between; align-items: baseline; }
+        .money output { font-size: 22px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+        input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+        .range-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -4px; }
+
+        .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+        .seg label { position: relative; }
+        .seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+        .seg span {
+            display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+            border: 1px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--muted);
+            transition: all .15s; user-select: none;
+        }
+        .seg label:hover span { border-color: var(--primary); color: var(--text); }
+        .seg input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }
+        .seg input:focus-visible + span { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+        .seg.alerg input:checked + span { background: var(--alerta); border-color: var(--alerta); color: #fff; }
+        [data-theme="dark"] .seg.alerg input:checked + span { color: #1b0c08; }
+
+        .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+        .preset {
+            border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text);
+            padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; transition: all .15s;
+        }
+        .preset:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); transform: translateY(-1px); }
+
+        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        select, input[type=number] {
+            width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+            background: var(--surface); font-weight: 600; appearance: auto;
+        }
+        .btn {
+            border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 800; letter-spacing: .01em;
+            background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 70%, var(--accent)));
+            color: var(--primary-contrast); box-shadow: 0 6px 16px rgba(23, 80, 111, .25); transition: transform .12s, box-shadow .12s;
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(23, 80, 111, .3); }
+        .btn:active { transform: scale(.98); }
+        .btn.ghost { background: transparent; color: var(--primary); border: 1px solid var(--border); box-shadow: none; }
+        .btn.ghost:hover { background: var(--surface-2); }
+
+        .results-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-top: 1px solid var(--border); padding-top: 14px; }
+        .results-head h3 { font-size: 15px; }
+        .results-head small { color: var(--muted); font-size: 11px; }
+        #lista-resultados { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+
+        .local {
+            border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--surface);
+            cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s;
+        }
+        .local:hover { border-color: var(--accent); transform: translateY(-1px); }
+        .local.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+        .local-top { display: flex; align-items: flex-start; gap: 10px; }
+        .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: var(--primary-contrast); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+        .local h4 { font-size: 15px; line-height: 1.2; }
+        .local .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .desde { margin-left: auto; text-align: right; flex: none; }
+        .desde small { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+        .desde b { font-size: 17px; color: var(--accent); font-variant-numeric: tabular-nums; }
+        .plato { padding: 8px 0 0; margin-top: 8px; border-top: 1px dashed var(--border); }
+        .plato-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 600; }
+        .plato-line .precio { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
+        .chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+        .chip.vegano { color: var(--vegano); background: color-mix(in srgb, var(--vegano) 14%, transparent); }
+        .chip.vegetariano { color: var(--vegetariano); background: color-mix(in srgb, var(--vegetariano) 15%, transparent); }
+        .chip.singluten { color: var(--singluten); background: color-mix(in srgb, var(--singluten) 14%, transparent); }
+        .chip.alerg { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 12%, transparent); }
+        .chip.neutro { color: var(--muted); background: var(--surface-2); }
+        .nutri { font-size: 11.5px; color: var(--muted); }
+        .local-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .link-btn { border: 0; background: none; color: var(--primary); font-weight: 700; font-size: 12.5px; padding: 4px 0; text-decoration: none; }
+        .link-btn:hover { text-decoration: underline; }
+        .extra { display: none; }
+        .local.abierto .extra { display: block; }
+
+        .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
+        .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+        .empty .btn { margin-top: 12px; }
+        .loading { text-align: center; padding: 22px; color: var(--muted); font-size: 13px; }
+
+        .map-wrap { position: sticky; top: 84px; padding: 12px; display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 108px); min-height: 480px; }
+        .map-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; }
+        .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); padding: 4px 10px; border-radius: 999px; }
+        .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulso 1.8s infinite; }
+        @keyframes pulso { 50% { opacity: .35; transform: scale(.8); } }
+        #map { flex: 1; border-radius: 12px; border: 1px solid var(--border); z-index: 0; min-height: 360px; background: var(--surface-2); }
+        .map-fail { display: grid; place-items: center; text-align: center; padding: 20px; color: var(--muted); }
+        .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--muted); padding: 0 4px; }
+
+        /* Pines del mapa */
+        .pin { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pin, #17506f); border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.35); display: grid; place-items: center; }
+        .pin span { transform: rotate(45deg); color: #fff; font-weight: 800; font-size: 12px; }
+        .pin.sel { --pin: #7d8c1a; width: 38px; height: 38px; }
+        .campus-pin { background: #17506f; color: #fff; padding: 5px 10px; border-radius: 999px; font-weight: 800; font-size: 11px; border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.3); white-space: nowrap; }
+        .leaflet-popup-content-wrapper { border-radius: 12px; }
+        .leaflet-popup-content { font: 13px/1.4 system-ui, sans-serif; color: #16384f; }
+
+        /* ---------- Menú del día ---------- */
+        .menu-wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+        .menu-form { padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+        .menu-form h2 { font-size: 22px; color: var(--primary); }
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .kcal-presets { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+        .kcal-presets button { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+        .kcal-presets button:hover { border-color: var(--accent); color: var(--text); }
+
+        .summary { padding: 22px; display: grid; grid-template-columns: 210px 1fr; gap: 24px; align-items: center; }
+        .ring { position: relative; width: 190px; height: 190px; margin: 0 auto; }
+        .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .ring .bg { stroke: var(--surface-2); }
+        .ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.2, .8, .2, 1); }
+        .ring .fg.over { stroke: var(--alerta); }
+        .ring-text { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+        .ring-text b { font-size: 30px; line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
+        .ring-text span { font-size: 12px; color: var(--muted); margin-top: 4px; }
+        .stats { display: flex; flex-direction: column; gap: 14px; }
+        .stat { display: flex; flex-direction: column; gap: 6px; }
+        .stat-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+        .stat-top span { color: var(--muted); font-weight: 600; }
+        .bar { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; display: flex; }
+        .bar i { display: block; height: 100%; transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+        .c-des { background: #e0a526; } .c-alm { background: var(--accent); } .c-cen { background: var(--primary); }
+        .bar-legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
+        .bar-legend em { font-style: normal; display: inline-flex; align-items: center; gap: 5px; }
+        .bar-legend em::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: currentColor; }
+        .estado { font-size: 13.5px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+        .estado.bien { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font-weight: 700; }
+
+        #menu-resultado { display: flex; flex-direction: column; gap: 18px; }
+        .meals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        .meal { padding: 16px; display: flex; flex-direction: column; gap: 8px; border-top: 4px solid var(--c, var(--accent)); }
+        .meal.des { --c: var(--des); } .meal.alm { --c: var(--accent); } .meal.cen { --c: var(--primary); }
+        .meal .eyebrow { color: var(--c); }
+        .meal h4 { font-size: 16px; line-height: 1.25; }
+        .meal .where { font-size: 12.5px; color: var(--muted); }
+        .meal .nums { display: flex; justify-content: space-between; align-items: baseline; margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border); }
+        .meal .nums b { font-size: 18px; color: var(--accent); font-variant-numeric: tabular-nums; }
+        .meal .nums small { color: var(--muted); font-size: 12px; text-align: right; }
+        .meal.vacia { border-top-color: var(--border); border-style: dashed; color: var(--muted); }
+        .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .aviso { background: color-mix(in srgb, var(--vegetariano) 13%, transparent); border: 1px solid color-mix(in srgb, var(--vegetariano) 40%, transparent); padding: 14px 16px; border-radius: 14px; font-size: 14px; }
+        .nota { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+        /* ---------- Nosotros ---------- */
+        .about { max-width: 980px; margin: 0 auto; padding: 36px; display: flex; flex-direction: column; gap: 28px; }
+        .about .hero { text-align: center; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+        .pill { align-self: center; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); padding: 4px 12px; border-radius: 999px; }
+        .about h2 { font-size: 34px; letter-spacing: -.02em; color: var(--primary); }
+        .about p { color: var(--muted); }
+        .about-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .about-grid .card { padding: 20px; box-shadow: none; background: var(--surface-2); }
+        .about-grid h3 { margin: 6px 0; font-size: 17px; }
+        .team { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; text-align: center; }
+        .team div { padding: 14px 8px; border-radius: 14px; background: var(--surface-2); font-weight: 700; font-size: 13px; }
+        .team .av { width: 44px; height: 44px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; background: linear-gradient(135deg, var(--primary), var(--accent)); }
+        .stack { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+        footer { text-align: center; color: var(--muted); font-size: 12px; padding: 18px; border-top: 1px solid var(--border); }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 980px) {
+            .buscar { grid-template-columns: 1fr; }
+            .map-wrap { position: relative; top: 0; height: 420px; min-height: 0; order: -1; }
+            #lista-resultados { max-height: none; }
+            .meals { grid-template-columns: 1fr; }
+            .summary { grid-template-columns: 1fr; }
+            .team { grid-template-columns: repeat(2, 1fr); }
+            .about-grid, .form-grid { grid-template-columns: 1fr; }
+            .about { padding: 22px; }
+        }
+        @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    </style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+<body>
 
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
-        <div class="max-w-7xl mx-auto px-6 py-3.5 flex justify-between items-center">
-            <div class="flex items-center gap-2 cursor-pointer" onclick="mostrarSeccion('buscar')">
-                <div class="bg-emerald-600 text-white font-black text-xl w-10 h-10 rounded-xl flex items-center justify-center shadow-md shadow-emerald-200">
-                    G
-                </div>
-                <div>
-                    <span class="text-2xl font-black tracking-tight text-slate-900">GEO<span class="text-emerald-600">FIT</span></span>
-                    <span class="block text-[10px] font-bold uppercase tracking-widest text-emerald-700 -mt-1">USM San Joaquín</span>
+<header class="top">
+    <div class="top-in">
+        <button class="brand" onclick="mostrarSeccion('buscar')" aria-label="Ir al buscador">
+            <span class="brand-mark">G</span>
+            <span><span class="brand-name">Geo<b>fit</b></span><span class="brand-sub">USM San Joaquín</span></span>
+        </button>
+        <nav class="tabs" aria-label="Secciones">
+            <button class="tab" id="btn-nav-buscar" onclick="mostrarSeccion('buscar')" aria-current="page">🔍 Buscar</button>
+            <button class="tab" id="btn-nav-menu" onclick="mostrarSeccion('menu')">🍽️ Menú del día</button>
+            <button class="tab" id="btn-nav-nosotros" onclick="mostrarSeccion('nosotros')">👥 Sobre nosotros</button>
+            <button class="theme-btn" id="btn-tema" onclick="cambiarTema()" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">🌙</button>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <!-- ======================= BUSCAR ======================= -->
+    <section id="seccion-buscar" class="buscar">
+        <div class="card panel">
+            <div>
+                <h2>Encuentra tu opción</h2>
+                <p class="lead">Opciones saludables y económicas cerca del campus San Joaquín.</p>
+            </div>
+
+            <div class="field">
+                <span class="eyebrow">Atajos</span>
+                <div class="presets">
+                    <button class="preset" onclick="aplicarAtajo({presupuesto: 3500, tipo: 'vegetariano'})">🥗 Vegetariano ≤ $3.500</button>
+                    <button class="preset" onclick="aplicarAtajo({presupuesto: 4000, tipo: 'vegano', alergenos: ['gluten']})">🌱 Vegano sin gluten ≤ $4.000</button>
+                    <button class="preset" onclick="aplicarAtajo({presupuesto: 6000, momento: 'desayuno'})">☕ Desayuno ≤ $6.000</button>
                 </div>
             </div>
-            
-            <nav class="flex items-center gap-2">
-                <button id="btn-nav-buscar" onclick="mostrarSeccion('buscar')" class="px-4 py-2 rounded-lg text-sm font-bold transition bg-emerald-50 text-emerald-700">
-                    🔍 Buscar
-                </button>
-                <button id="btn-nav-menu" onclick="mostrarSeccion('menu')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-emerald-600 hover:bg-slate-100 transition">
-                    🍽️ Menú del día
-                </button>
-                <button id="btn-nav-nosotros" onclick="mostrarSeccion('nosotros')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-emerald-600 hover:bg-slate-100 transition">
-                    👥 Sobre Nosotros
-                </button>
-            </nav>
-        </div>
-    </header>
 
-    <main id="seccion-buscar" class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 flex-grow w-full">
-        
-        <section class="md:col-span-5 lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-5 flex flex-col justify-between">
-            <div class="space-y-5">
-                <div class="border-b border-slate-100 pb-3">
-                    <h2 class="text-xl font-bold text-slate-900">Encuentra tu opción</h2>
-                    <p class="text-xs text-slate-500 mt-1">Opciones saludables y económicas cerca del campus San Joaquín.</p>
+            <div class="field">
+                <div class="money">
+                    <label class="eyebrow" for="presupuesto" style="margin:0">Presupuesto máximo</label>
+                    <output id="presupuesto-val" for="presupuesto">$5.000</output>
                 </div>
+                <input type="range" id="presupuesto" min="1000" max="10000" step="500" value="5000">
+                <div class="range-scale"><span>$1.000</span><span>$10.000</span></div>
+            </div>
 
+            <div class="field">
+                <span class="eyebrow">Tipo de alimentación</span>
+                <div class="seg" id="seg-tipo" role="radiogroup" aria-label="Tipo de alimentación">
+                    <label><input type="radio" name="tipo" value="" checked><span>Todas</span></label>
+                    <label><input type="radio" name="tipo" value="vegano"><span>🌱 Vegano</span></label>
+                    <label><input type="radio" name="tipo" value="vegetariano"><span>🥗 Vegetariano</span></label>
+                    <label><input type="radio" name="tipo" value="sin_gluten"><span>🌾 Sin gluten</span></label>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="eyebrow">Excluir alérgenos</span>
+                <div class="seg alerg" id="seg-alerg">
+                    <label><input type="checkbox" name="alergeno" value="mani"><span>🥜 Maní</span></label>
+                    <label><input type="checkbox" name="alergeno" value="lactosa"><span>🥛 Lactosa</span></label>
+                    <label><input type="checkbox" name="alergeno" value="gluten"><span>🌾 Gluten</span></label>
+                    <label><input type="checkbox" name="alergeno" value="marisco"><span>🦐 Marisco</span></label>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="eyebrow">Momento del día</span>
+                <div class="seg" id="seg-momento" role="radiogroup" aria-label="Momento del día">
+                    <label><input type="radio" name="momento" value="" checked><span>Cualquiera</span></label>
+                    <label><input type="radio" name="momento" value="desayuno"><span>☕ Desayuno</span></label>
+                    <label><input type="radio" name="momento" value="almuerzo"><span>🍛 Almuerzo</span></label>
+                    <label><input type="radio" name="momento" value="cena"><span>🌙 Cena</span></label>
+                </div>
+            </div>
+
+            <div class="row2">
+                <div class="field">
+                    <label class="eyebrow" for="orden">Ordenar por</label>
+                    <select id="orden">
+                        <option value="precio">Menor precio</option>
+                        <option value="cercania">Más cerca del campus</option>
+                    </select>
+                </div>
+                <div class="field" style="align-self:end">
+                    <button class="btn" style="width:100%" onclick="buscarLocalizaciones()">Buscar alternativas</button>
+                </div>
+            </div>
+
+            <div class="results-head">
+                <h3 id="contador-resultados" aria-live="polite">Buscando alternativas...</h3>
+                <small>Click para ver en el mapa</small>
+            </div>
+            <div id="lista-resultados"></div>
+        </div>
+
+        <div class="card map-wrap">
+            <div class="map-head">
+                <h2 class="eyebrow" style="margin:0">Mapa del entorno universitario</h2>
+                <span class="live"><i></i>USM San Joaquín</span>
+            </div>
+            <div id="map" role="application" aria-label="Mapa con los locales encontrados"></div>
+            <div class="legend">
+                <span>📍 Cada número corresponde a la tarjeta de la lista</span>
+                <span>⭐ Verde oliva = local seleccionado</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================= MENÚ DEL DÍA ======================= -->
+    <section id="seccion-menu" class="hidden">
+        <div class="menu-wrap">
+            <div class="card menu-form">
                 <div>
-                    <div class="flex justify-between items-center mb-1.5">
-                        <label for="presupuesto" class="text-xs font-bold uppercase tracking-wider text-slate-700">Presupuesto máximo</label>
-                        <span id="presupuesto-val" class="text-sm font-extrabold text-emerald-600">$5.000</span>
+                    <h2>Calculadora de menú diario</h2>
+                    <p class="lead" style="color:var(--muted);font-size:13px;margin-top:2px">Armamos desayuno, almuerzo y cena con locales cerca del campus, ajustados a tu presupuesto y a tu meta de calorías.</p>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label class="eyebrow" for="menu-presupuesto">Presupuesto del día ($)</label>
+                        <input type="number" id="menu-presupuesto" min="0" step="500" value="10000">
                     </div>
-                    <input type="range" id="presupuesto" min="1000" max="10000" step="500" value="5000" 
-                           oninput="document.getElementById('presupuesto-val').innerText = '$' + Number(this.value).toLocaleString('es-CL')"
-                           class="w-full accent-emerald-600 cursor-pointer">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Tipo de alimentación</label>
-                    <select id="tipo_alimentacion" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none bg-slate-50/50">
-                        <option value="">Todas las dietas</option>
-                        <option value="vegano">🌱 Vegano</option>
-                        <option value="vegetariano">🥗 Vegetariano</option>
-                        <option value="sin_gluten">🌾 Sin Gluten</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Excluir Alérgeno</label>
-                   <div id="alergenos-box" class="grid grid-cols-2 gap-2">
-                     <label class="flex items-center gap-2 text-sm font-medium border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/50 cursor-pointer">
-                        <input type="checkbox" name="alergeno" value="mani" class="accent-emerald-600"> 🥜 Maní
-                     </label>
-                     <label class="flex items-center gap-2 text-sm font-medium border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/50 cursor-pointer">
-                      <input type="checkbox" name="alergeno" value="lactosa" class="accent-emerald-600"> 🥛 Lactosa
-    </label>
-    <label class="flex items-center gap-2 text-sm font-medium border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/50 cursor-pointer">
-        <input type="checkbox" name="alergeno" value="gluten" class="accent-emerald-600"> 🌾 Gluten
-    </label>
-    <label class="flex items-center gap-2 text-sm font-medium border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/50 cursor-pointer">
-        <input type="checkbox" name="alergeno" value="marisco" class="accent-emerald-600"> 🦐 Marisco
-    </label>
-</div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Momento del día</label>
-                    <select id="momento" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none bg-slate-50/50">
-                        <option value="">Cualquier momento</option>
-                        <option value="desayuno">☕ Desayuno</option>
-                        <option value="almuerzo">🍛 Almuerzo</option>
-                        <option value="cena">🌙 Cena</option>
-                    </select>
-                </div>
-
-                <button onclick="buscarLocalizaciones()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-md shadow-emerald-200 hover:shadow-lg hover:shadow-emerald-300 transition-all active:scale-[0.98]">
-                    Buscar alternativas
-                </button>
-            </div>
-
-            <div class="border-t border-slate-100 pt-4 flex-grow">
-                <div class="flex justify-between items-center mb-3">
-                    <h3 class="text-sm font-bold text-slate-900" id="contador-resultados">Buscando alternativas...</h3>
-                    <span class="text-[10px] text-slate-400 font-medium">Click para enfocar</span>
-                </div>
-                <div id="lista-resultados" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
-            </div>
-        </section>
-
-        <section class="md:col-span-7 lg:col-span-8 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
-            <div class="flex justify-between items-center mb-3 px-1">
-                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">Mapa del Entorno Universitario</h2>
-                <span class="inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    USM San Joaquín
-                </span>
-            </div>
-            <div id="map" class="w-full h-[600px] rounded-xl border border-slate-200 z-0 shadow-inner"></div>
-        </section>
-
-    </main>
-
-    <section id="seccion-menu" class="hidden max-w-5xl mx-auto px-4 py-8 flex-grow w-full">
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6">
-            <div class="border-b border-slate-100 pb-3">
-                <h2 class="text-xl font-bold text-slate-900">Calculadora de menú diario</h2>
-                <p class="text-xs text-slate-500 mt-1">Arma desayuno, almuerzo y cena con locales cerca del campus, ajustados a tu presupuesto y a tu meta de calorías.</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                    <label for="menu-presupuesto" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Presupuesto del día ($)</label>
-                    <input type="number" id="menu-presupuesto" min="0" step="500" value="10000" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium bg-slate-50/50 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <div>
-                    <label for="menu-kcal" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Meta de calorías (kcal)</label>
-                    <input type="number" id="menu-kcal" min="800" max="5000" step="50" value="2000" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium bg-slate-50/50 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <div>
-                    <label for="menu-tipo" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Tipo de alimentación</label>
-                    <select id="menu-tipo" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium bg-slate-50/50 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <option value="">Todas las dietas</option>
-                        <option value="vegano">🌱 Vegano</option>
-                        <option value="vegetariano">🥗 Vegetariano</option>
-                        <option value="sin_gluten">🌾 Sin Gluten</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="menu-alergeno" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Excluir alérgeno</label>
-                    <select id="menu-alergeno" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium bg-slate-50/50 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <option value="">Sin restricciones</option>
-                        <option value="mani">🥜 Maní</option>
-                        <option value="lactosa">🥛 Lactosa</option>
-                        <option value="gluten">🌾 Gluten</option>
-                    </select>
-                </div>
-            </div>
-
-            <button onclick="calcularMenuDia()" class="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-3 rounded-xl shadow-md shadow-emerald-200 transition-all active:scale-[0.98]">
-                Armar mi menú del día
-            </button>
-
-            <div id="menu-resultado" class="space-y-4"></div>
-
-            <p class="text-[11px] text-slate-400 leading-relaxed border-t border-slate-100 pt-3">
-                Los valores de calorías y proteínas son estimaciones referenciales por porción individual; los formatos para compartir no se incluyen.
-                No reemplazan la indicación de un profesional de la salud.
-            </p>
-        </div>
-    </section>
-
-    <section id="seccion-nosotros" class="hidden max-w-5xl mx-auto px-4 py-12 flex-grow w-full">
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-8 md:p-12 shadow-sm space-y-8">
-            
-            <div class="text-center max-w-2xl mx-auto space-y-3">
-                <span class="inline-block text-xs font-black uppercase tracking-widest bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
-                    Proyecto Universitario 2026
-                </span>
-                <h2 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">Sobre GEOFIT</h2>
-                <p class="text-slate-600 text-sm md:text-base leading-relaxed">
-                    Plataforma diseñada para ayudar a la comunidad estudiantil de la USM San Joaquín a localizar alternativas gastronómicas accesibles, nutritivas y compatibles con requerimientos especiales.
-                </p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-                <div class="bg-slate-50 p-6 rounded-2xl border border-slate-100 space-y-2">
-                    <div class="text-2xl">🎓</div>
-                    <h3 class="font-bold text-slate-900 text-lg">¿Quiénes somos?</h3>
-                    <p class="text-xs md:text-sm text-slate-600 leading-relaxed">
-                        Somos estudiantes de <strong>primer año de Ingeniería Civil Informática</strong> de la <strong>Universidad Técnica Federico Santa María (USM)</strong>, Campus San Joaquín. Este proyecto nace en el marco de la asignatura <strong>IWG400 - Proyecto Inicial</strong> (Paralelo 207, Equipo 4 Pentabyte).
-                    </p>
-                </div>
-
-                <div class="bg-slate-50 p-6 rounded-2xl border border-slate-100 space-y-2">
-                    <div class="text-2xl">💡</div>
-                    <h3 class="font-bold text-slate-900 text-lg">Nuestra Motivación</h3>
-                    <p class="text-xs md:text-sm text-slate-600 leading-relaxed">
-                        Buscamos resolver el colapso diario de los casinos del campus ofreciendo una herramienta centralizada donde los alumnos puedan filtrar locales reales cercanos según su presupuesto, dieta (vegana, vegetariana, sin gluten) y alérgenos.
-                    </p>
-                </div>
-            </div>
-
-            <div class="border-t border-slate-100 pt-8">
-                <h3 class="text-center text-xs font-bold uppercase tracking-widest text-slate-400 mb-6">Integrantes - Equipo Pentabyte</h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 text-center">
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><p class="font-bold text-xs text-slate-800">Cristóbal González</p></div>
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><p class="font-bold text-xs text-slate-800">Laura Guajardo</p></div>
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><p class="font-bold text-xs text-slate-800">Leslie Guerra</p></div>
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><p class="font-bold text-xs text-slate-800">Sebastián Guzmán</p></div>
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><p class="font-bold text-xs text-slate-800">Vicente Henríquez</p></div>
-                </div>
-            </div>
-
-            <div class="text-center pt-4">
-                <button onclick="mostrarSeccion('buscar')" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition">
-                    ← Volver al buscador de comida
-                </button>
-            </div>
-
-        </div>
-    </section>
-
-    <footer class="bg-white border-t border-slate-200 mt-auto py-4 text-center text-xs text-slate-400">
-        GEOFIT &copy; 2026 — Proyecto Inicial IWG400, USM San Joaquín.
-    </footer>
-
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-        let map = null;
-        let marcadores = {};
-
-        document.addEventListener('DOMContentLoaded', () => {
-            map = L.map('map').setView([-33.4906, -70.6181], 16);
-
-            L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
-            }).addTo(map);
-
-            let usmIcon = L.divIcon({
-                className: 'custom-usm-pin',
-                html: `<div style="background-color: #16a34a; color: white; padding: 6px 10px; border-radius: 20px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.15);">📍 USM San Joaquín</div>`,
-                iconSize: [120, 30],
-                iconAnchor: [60, 15]
-            });
-            L.marker([-33.4906, -70.6181], {icon: usmIcon}).addTo(map).bindPopup("<b>Universidad Técnica Federico Santa María<br>Campus San Joaquín</b>").openPopup();
-
-            buscarLocalizaciones();
-        });
-
-        function mostrarSeccion(seccion) {
-            const activo = "px-4 py-2 rounded-lg text-sm font-bold transition bg-emerald-50 text-emerald-700";
-            const inactivo = "px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-emerald-600 hover:bg-slate-100 transition";
-            ['buscar', 'menu', 'nosotros'].forEach(s => {
-                document.getElementById('seccion-' + s).classList.toggle('hidden', s !== seccion);
-                document.getElementById('btn-nav-' + s).className = (s === seccion) ? activo : inactivo;
-            });
-            if (seccion === 'buscar' && map) setTimeout(() => map.invalidateSize(), 200);
-        }
-
-        function seleccionarLocal(id, lat, lng) {
-            if (map) {
-                map.flyTo([lat, lng], 17, { duration: 1.2 });
-                if (marcadores[id]) {
-                    marcadores[id].openPopup();
-                }
-            }
-        }
-        function alergenosSeleccionados() {
-        return Array.from(document.querySelectorAll('input[name="alergeno"]:checked'))
-        .map(c => c.value).join(',');
-}
-        async function buscarLocalizaciones() {
-            let presupuesto = document.getElementById('presupuesto').value;
-            let tipo = document.getElementById('tipo_alimentacion').value;
-            let alergeno = alergenosSeleccionados();
-            let momento = document.getElementById('momento').value;
-
-            let url = `/api/buscar/?presupuesto=${presupuesto}`;
-            if (tipo) url += `&tipo=${encodeURIComponent(tipo)}`;
-            if (alergeno) url += `&alergeno=${encodeURIComponent(alergeno)}`;
-            if (momento) url += `&momento=${encodeURIComponent(momento)}`;
-
-            try {
-                let response = await fetch(url);
-                let data = await response.json();
-
-                if (map) {
-                    Object.values(marcadores).forEach(m => map.removeLayer(m));
-                }
-                marcadores = {};
-
-                let listaHTML = '';
-                document.getElementById('contador-resultados').innerText = `${data.resultados.length} alternativas encontradas`;
-
-                if (data.resultados.length === 0) {
-                    document.getElementById('lista-resultados').innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No se encontraron opciones para este filtro.</p>';
-                    return;
-                }
-
-                data.resultados.forEach(item => {
-                    if (map) {
-                        let marker = L.marker([item.latitud, item.longitud]).addTo(map)
-                            .bindPopup(`<b>${item.lugar}</b><br>${item.plato} - $${item.precio.toLocaleString('es-CL')}<br><small class="text-slate-500">${item.direccion}</small>`);
-                        marcadores[item.id] = marker;
-                    }
-
-                    let platosHTML = item.platos.map(p => `
-                        <div class="mt-1.5">
-                            <div class="flex justify-between gap-2 text-xs text-slate-700">
-                                <span class="font-medium">${p.nombre}${p.compartir ? ' <em class="text-slate-400 font-normal">(para compartir)</em>' : ''}</span>
-                                <span class="font-semibold whitespace-nowrap">$${p.precio.toLocaleString('es-CL')}</span>
-                            </div>
-                            <p class="text-[11px] text-slate-500">${p.kcal != null ? '⚡ ≈' + p.kcal + ' kcal | 💪 ' + p.prot + ' g prot.' : '⚡ sin dato nutricional'}</p>
-                        </div>`).join('');
-
-                    listaHTML += `
-                        <div onclick="seleccionarLocal(${item.id}, ${item.latitud}, ${item.longitud})" 
-                             class="border border-slate-200/80 rounded-xl p-3 hover:border-emerald-500 hover:bg-emerald-50/30 cursor-pointer transition bg-slate-50/50 shadow-2xs group">
-                            <div class="flex justify-between items-start">
-                                <h4 class="font-bold text-xs text-slate-900 group-hover:text-emerald-700 transition">${item.lugar}</h4>
-                                <span class="text-xs font-black text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-lg">desde $${item.precio.toLocaleString('es-CL')}</span>
-                            </div>
-                            ${platosHTML}
-                            <p class="text-[10px] text-slate-400 mt-0.5 truncate">${item.direccion}</p>
-                            <div class="flex items-center gap-2 mt-1.5">
-                                <span class="inline-block text-[10px] font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">${item.tipo_alimentacion}</span>
-                            </div>
+                    <div class="field">
+                        <label class="eyebrow" for="menu-kcal">Meta de calorías (kcal)</label>
+                        <input type="number" id="menu-kcal" min="800" max="5000" step="50" value="2000">
+                        <div class="kcal-presets" aria-label="Metas frecuentes">
+                            <button type="button" onclick="document.getElementById('menu-kcal').value = 1500">1.500</button>
+                            <button type="button" onclick="document.getElementById('menu-kcal').value = 2000">2.000</button>
+                            <button type="button" onclick="document.getElementById('menu-kcal').value = 2500">2.500</button>
                         </div>
-                    `;
-                });
+                    </div>
+                    <div class="field">
+                        <span class="eyebrow">Tipo de alimentación</span>
+                        <div class="seg" role="radiogroup" aria-label="Tipo de alimentación del menú">
+                            <label><input type="radio" name="menu-tipo" value="" checked><span>Todas</span></label>
+                            <label><input type="radio" name="menu-tipo" value="vegano"><span>🌱 Vegano</span></label>
+                            <label><input type="radio" name="menu-tipo" value="vegetariano"><span>🥗 Vegetariano</span></label>
+                            <label><input type="radio" name="menu-tipo" value="sin_gluten"><span>🌾 Sin gluten</span></label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <span class="eyebrow">Excluir alérgenos</span>
+                        <div class="seg alerg">
+                            <label><input type="checkbox" name="menu-alergeno" value="mani"><span>🥜 Maní</span></label>
+                            <label><input type="checkbox" name="menu-alergeno" value="lactosa"><span>🥛 Lactosa</span></label>
+                            <label><input type="checkbox" name="menu-alergeno" value="gluten"><span>🌾 Gluten</span></label>
+                            <label><input type="checkbox" name="menu-alergeno" value="marisco"><span>🦐 Marisco</span></label>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button class="btn" onclick="calcularMenuDia(0)">Armar mi menú del día</button>
+                </div>
+            </div>
 
-                document.getElementById('lista-resultados').innerHTML = listaHTML;
+            <div id="menu-resultado" aria-live="polite"></div>
 
-            } catch (error) {
-                console.error("Error cargando alternativas:", error);
-                document.getElementById('contador-resultados').innerText = 'Error al cargar opciones';
+            <p class="nota">Las calorías y proteínas son estimaciones referenciales por porción individual; los formatos para compartir no se incluyen en el menú. No reemplazan la indicación de un profesional de la salud.</p>
+        </div>
+    </section>
+
+    <!-- ======================= SOBRE NOSOTROS ======================= -->
+    <section id="seccion-nosotros" class="hidden">
+        <div class="card about">
+            <div class="hero">
+                <span class="pill">Proyecto universitario 2026</span>
+                <h2>Sobre GEOFIT</h2>
+                <p>Plataforma para ayudar a la comunidad de la USM San Joaquín a encontrar alternativas de comida accesibles, nutritivas y compatibles con requerimientos especiales.</p>
+            </div>
+            <div class="about-grid">
+                <div class="card">
+                    <div style="font-size:26px">🎓</div>
+                    <h3>¿Quiénes somos?</h3>
+                    <p>Estudiantes de primer año de Ingeniería Civil Informática de la Universidad Técnica Federico Santa María, Campus San Joaquín. Proyecto de la asignatura <b>IWG400 – Proyecto Inicial</b> (Paralelo 207, Equipo 4 Pentabyte).</p>
+                </div>
+                <div class="card">
+                    <div style="font-size:26px">💡</div>
+                    <h3>Nuestra motivación</h3>
+                    <p>Cuando los casinos del campus se llenan, cuesta encontrar opciones cercanas que se ajusten al presupuesto y a la dieta. Geofit centraliza esa información en un mapa.</p>
+                </div>
+            </div>
+            <div>
+                <p class="eyebrow" style="text-align:center;margin-bottom:12px">Integrantes · Equipo Pentabyte</p>
+                <div class="team">
+                    <div><div class="av">CG</div>Cristóbal González</div>
+                    <div><div class="av">LG</div>Laura Guajardo</div>
+                    <div><div class="av">LG</div>Leslie Guerra</div>
+                    <div><div class="av">SG</div>Sebastián Guzmán</div>
+                    <div><div class="av">VH</div>Vicente Henríquez</div>
+                </div>
+            </div>
+            <div>
+                <p class="eyebrow" style="text-align:center;margin-bottom:12px">Hecho con</p>
+                <div class="stack">
+                    <span class="chip neutro">Django</span><span class="chip neutro">Python</span><span class="chip neutro">Leaflet</span>
+                    <span class="chip neutro">OpenStreetMap</span><span class="chip neutro">JavaScript</span>
+                </div>
+            </div>
+            <p class="nota" style="text-align:center">Los precios, calorías y proteínas son valores referenciales cargados por el equipo; pueden diferir de los reales.</p>
+            <div style="text-align:center"><button class="btn" onclick="mostrarSeccion('buscar')">← Volver al buscador</button></div>
+        </div>
+    </section>
+</main>
+
+<footer>GEOFIT © 2026 — Proyecto Inicial IWG400, USM San Joaquín.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    /* ====================== Utilidades ====================== */
+    const CAMPUS = [-33.4985, -70.6165];
+    const HAY_MAPA = typeof L !== 'undefined';
+    let map = null, capaPines = null, tileLayer = null, marcadores = {}, seleccionado = null;
+
+    const $ = id => document.getElementById(id);
+    const dinero = n => '$' + Number(n).toLocaleString('es-CL');
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const distancia = m => m == null ? '' : (m < 1000 ? m + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km');
+    const valorRadio = nombre => { const el = document.querySelector(`input[name="${nombre}"]:checked`); return el ? el.value : ''; };
+    const valoresCheck = nombre => Array.from(document.querySelectorAll(`input[name="${nombre}"]:checked`)).map(e => e.value);
+    const rutaGoogle = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+    const ETIQ_ALERG = {gluten: 'Gluten', lactosa: 'Lactosa', marisco: 'Marisco', mani: 'Maní'};
+
+    /* ====================== Tema claro / oscuro ====================== */
+    function temaActual() { return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'; }
+    function pintarTema() {
+        const oscuro = temaActual() === 'dark';
+        $('btn-tema').textContent = oscuro ? '☀️' : '🌙';
+        $('btn-tema').setAttribute('aria-label', oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+        if (map) cambiarBaldosas();
+    }
+    function cambiarTema() {
+        const nuevo = temaActual() === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = nuevo;
+        try { localStorage.setItem('geofit-tema', nuevo); } catch (e) {}
+        pintarTema();
+    }
+    function cambiarBaldosas() {
+        if (!HAY_MAPA || !map) return;
+        if (tileLayer) map.removeLayer(tileLayer);
+        tileLayer = temaActual() === 'dark'
+            ? L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO'})
+            : L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'});
+        tileLayer.addTo(map);
+    }
+
+    /* ====================== Secciones ====================== */
+    function mostrarSeccion(seccion) {
+        ['buscar', 'menu', 'nosotros'].forEach(s => {
+            $('seccion-' + s).classList.toggle('hidden', s !== seccion);
+            const b = $('btn-nav-' + s);
+            if (s === seccion) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+        });
+        if (seccion === 'buscar' && map) setTimeout(() => map.invalidateSize(), 200);
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    /* ====================== Mapa ====================== */
+    function iniciarMapa() {
+        if (!HAY_MAPA) {
+            $('map').classList.add('map-fail');
+            $('map').innerHTML = '<div><b>No se pudo cargar el mapa</b><br>Revisa tu conexión a internet. La lista de resultados funciona igual.</div>';
+            return;
+        }
+        map = L.map('map', {zoomControl: true}).setView(CAMPUS, 15);
+        capaPines = L.layerGroup().addTo(map);
+        const icono = L.divIcon({className: '', html: '<div class="campus-pin">🎓 USM San Joaquín</div>', iconSize: [130, 28], iconAnchor: [65, 14]});
+        L.marker(CAMPUS, {icon: icono, zIndexOffset: 1000}).addTo(map)
+            .bindPopup('<b>Universidad Técnica Federico Santa María</b><br>Campus San Joaquín');
+    }
+    function iconoPin(n, sel) {
+        return L.divIcon({className: '', html: `<div class="pin ${sel ? 'sel' : ''}"><span>${n}</span></div>`,
+            iconSize: sel ? [38, 38] : [30, 30], iconAnchor: sel ? [19, 38] : [15, 30], popupAnchor: [0, -30]});
+    }
+    function seleccionarLocal(id, desdeMapa) {
+        const previo = seleccionado;
+        seleccionado = id;
+        document.querySelectorAll('.local').forEach(el => el.classList.toggle('sel', Number(el.dataset.id) === id));
+        if (map) {
+            if (previo != null && marcadores[previo]) marcadores[previo].marker.setIcon(iconoPin(marcadores[previo].n, false));
+            const m = marcadores[id];
+            if (m) {
+                m.marker.setIcon(iconoPin(m.n, true));
+                if (!desdeMapa) map.flyTo(m.marker.getLatLng(), Math.max(map.getZoom(), 16), {duration: 1});
+                m.marker.openPopup();
             }
         }
+        const tarjeta = document.querySelector(`.local[data-id="${id}"]`);
+        if (tarjeta && desdeMapa) tarjeta.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    }
+    function alternarPlatos(ev, id) {
+        ev.stopPropagation();
+        const t = document.querySelector(`.local[data-id="${id}"]`);
+        const abierto = t.classList.toggle('abierto');
+        ev.currentTarget.textContent = abierto ? 'Ver menos' : ev.currentTarget.dataset.mas;
+    }
 
-        const MOMENTOS_UI = {
-            desayuno: {icono: '☕', titulo: 'Desayuno'},
-            almuerzo: {icono: '🍛', titulo: 'Almuerzo'},
-            cena: {icono: '🌙', titulo: 'Cena'}
-        };
+    /* ====================== Buscar ====================== */
+    function chipsPlato(p) {
+        let h = '';
+        if (p.tipo === 'vegano') h += '<span class="chip vegano">🌱 Vegano</span>';
+        else if (p.tipo === 'vegetariano') h += '<span class="chip vegetariano">🥗 Vegetariano</span>';
+        if (Array.isArray(p.alergenos)) {
+            if (p.alergenos.length === 0) h += '<span class="chip neutro">Sin alérgenos declarados</span>';
+            else if (!p.alergenos.includes('gluten')) h += '<span class="chip singluten">🌾 Sin gluten</span>';
+            p.alergenos.forEach(a => { h += `<span class="chip alerg">${esc(ETIQ_ALERG[a] || a)}</span>`; });
+        }
+        return h;
+    }
+    function filaPlato(p) {
+        const nutri = p.kcal != null ? `⚡ ≈${p.kcal} kcal${p.prot != null ? ' · 💪 ' + p.prot + ' g prot.' : ''}` : '⚡ sin dato nutricional';
+        return `<div class="plato">
+            <div class="plato-line"><span>${esc(p.nombre)}${p.compartir ? ' <em style="font-weight:500;color:var(--muted)">(para compartir)</em>' : ''}</span><span class="precio">${dinero(p.precio)}</span></div>
+            <div class="chips">${chipsPlato(p)}</div>
+            <div class="nutri">${nutri}</div></div>`;
+    }
+    function leerFiltros() {
+        return {presupuesto: $('presupuesto').value, tipo: valorRadio('tipo'), alergenos: valoresCheck('alergeno'),
+            momento: valorRadio('momento'), orden: $('orden').value};
+    }
+    let temporizador = null;
+    function buscarConRetraso() { clearTimeout(temporizador); temporizador = setTimeout(buscarLocalizaciones, 250); }
 
-        async function calcularMenuDia() {
-            const caja = document.getElementById('menu-resultado');
-            const presupuesto = document.getElementById('menu-presupuesto').value || 0;
-            const kcal = document.getElementById('menu-kcal').value || 2000;
-            const tipo = document.getElementById('menu-tipo').value;
-            const alergeno = document.getElementById('menu-alergeno').value;
+    function aplicarAtajo(a) {
+        $('presupuesto').value = a.presupuesto; actualizarPresupuesto();
+        document.querySelector(`input[name="tipo"][value="${a.tipo || ''}"]`).checked = true;
+        document.querySelector(`input[name="momento"][value="${a.momento || ''}"]`).checked = true;
+        document.querySelectorAll('input[name="alergeno"]').forEach(c => { c.checked = (a.alergenos || []).includes(c.value); });
+        buscarLocalizaciones();
+    }
+    function limpiarFiltros() { aplicarAtajo({presupuesto: 10000}); }
+    function actualizarPresupuesto() { $('presupuesto-val').textContent = dinero($('presupuesto').value); }
 
-            let url = `/api/menu-diario/?presupuesto=${encodeURIComponent(presupuesto)}&kcal=${encodeURIComponent(kcal)}`;
-            if (tipo) url += `&tipo=${encodeURIComponent(tipo)}`;
-            if (alergeno) url += `&alergeno=${encodeURIComponent(alergeno)}`;
+    async function buscarLocalizaciones() {
+        const f = leerFiltros();
+        const p = new URLSearchParams({presupuesto: f.presupuesto, orden: f.orden});
+        if (f.tipo) p.set('tipo', f.tipo);
+        if (f.alergenos.length) p.set('alergeno', f.alergenos.join(','));
+        if (f.momento) p.set('momento', f.momento);
 
-            caja.innerHTML = '<p class="text-xs text-slate-400">Calculando...</p>';
-            try {
-                const r = await fetch(url);
-                const d = await r.json();
-                const fmt = n => '$' + Number(n).toLocaleString('es-CL');
+        $('lista-resultados').innerHTML = '<div class="loading">Buscando alternativas…</div>';
+        try {
+            const resp = await fetch('/api/buscar/?' + p.toString());
+            const data = await resp.json();
+            const res = data.resultados;
 
-                if (!d.hay_menu) {
-                    let msg;
-                    if (d.sin_opciones.length > 0) {
-                        msg = 'No hay opciones con ese presupuesto y esos filtros para: ' + d.sin_opciones.join(', ') + '. Prueba con otra dieta, otro alérgeno o más presupuesto.';
-                    } else {
-                        msg = 'Con ' + fmt(d.presupuesto) + ' no alcanza para armar desayuno, almuerzo y cena. Necesitas al menos ' + fmt(d.presupuesto_minimo) + '.';
-                    }
-                    caja.innerHTML = '<div class="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl p-4">' + msg + '</div>';
+            if (capaPines) capaPines.clearLayers();
+            marcadores = {}; seleccionado = null;
+            $('contador-resultados').textContent = res.length === 1 ? '1 alternativa encontrada' : `${res.length} alternativas encontradas`;
+
+            if (res.length === 0) {
+                $('lista-resultados').innerHTML = `<div class="empty"><b>No encontramos opciones con esos filtros</b>
+                    Prueba subiendo el presupuesto o quitando algún alérgeno.
+                    <br><button class="btn ghost" onclick="limpiarFiltros()">Limpiar filtros</button></div>`;
+                return;
+            }
+
+            let html = '';
+            const puntos = [CAMPUS];
+            res.forEach((it, i) => {
+                const n = i + 1;
+                if (map) {
+                    const marker = L.marker([it.latitud, it.longitud], {icon: iconoPin(n, false)}).addTo(capaPines)
+                        .bindPopup(`<b>${esc(it.lugar)}</b><br>${esc(it.platos[0].nombre)} · <b>${dinero(it.platos[0].precio)}</b><br><small>${esc(it.direccion)}${it.distancia_m != null ? ' · ' + distancia(it.distancia_m) + ' del campus' : ''}</small>`);
+                    marker.on('click', () => seleccionarLocal(it.id, true));
+                    marcadores[it.id] = {marker, n};
+                    puntos.push([it.latitud, it.longitud]);
+                }
+                const visibles = it.platos.slice(0, 3), extra = it.platos.slice(3);
+                const masTxt = `Ver ${extra.length} plato${extra.length > 1 ? 's' : ''} más`;
+                html += `<article class="local" data-id="${it.id}" onclick="seleccionarLocal(${it.id}, false)">
+                    <div class="local-top">
+                        <span class="num">${n}</span>
+                        <div>
+                            <h4>${esc(it.lugar)}</h4>
+                            <p class="meta">${esc(it.tipo_alimentacion)} · ${esc(it.direccion)}${it.distancia_m != null ? ' · 📍 ' + distancia(it.distancia_m) : ''}</p>
+                        </div>
+                        <div class="desde"><small>desde</small><b>${dinero(it.precio)}</b></div>
+                    </div>
+                    ${visibles.map(filaPlato).join('')}
+                    ${extra.length ? `<div class="extra">${extra.map(filaPlato).join('')}</div>` : ''}
+                    <div class="local-actions">
+                        ${extra.length ? `<button class="link-btn" data-mas="${masTxt}" onclick="alternarPlatos(event, ${it.id})">${masTxt}</button>` : ''}
+                        <a class="link-btn" href="${rutaGoogle(it.latitud, it.longitud)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Cómo llegar ↗</a>
+                    </div>
+                </article>`;
+            });
+            $('lista-resultados').innerHTML = html;
+            if (map && puntos.length > 1) map.fitBounds(puntos, {padding: [40, 40], maxZoom: 16});
+        } catch (error) {
+            console.error('Error cargando alternativas:', error);
+            $('contador-resultados').textContent = 'Error al cargar opciones';
+            $('lista-resultados').innerHTML = '<div class="empty"><b>Algo salió mal</b>Revisa que el servidor siga corriendo e inténtalo de nuevo.</div>';
+        }
+    }
+
+    /* ====================== Menú del día ====================== */
+    let variante = 0;
+    const MOM = {
+        desayuno: {icono: '☕', titulo: 'Desayuno', clase: 'des'},
+        almuerzo: {icono: '🍛', titulo: 'Almuerzo', clase: 'alm'},
+        cena: {icono: '🌙', titulo: 'Cena', clase: 'cen'}
+    };
+
+    async function calcularMenuDia(v) {
+        variante = v || 0;
+        const caja = $('menu-resultado');
+        const p = new URLSearchParams({presupuesto: $('menu-presupuesto').value || 0, kcal: $('menu-kcal').value || 2000, variante: variante});
+        const tipo = valorRadio('menu-tipo'), al = valoresCheck('menu-alergeno');
+        if (tipo) p.set('tipo', tipo);
+        if (al.length) p.set('alergeno', al.join(','));
+
+        caja.innerHTML = '<div class="card loading">Calculando tu menú…</div>';
+        try {
+            const d = await (await fetch('/api/menu-diario/?' + p.toString())).json();
+
+            if (!d.hay_menu) {
+                const msg = d.sin_opciones.length
+                    ? `No hay opciones con ese presupuesto y esos filtros para: <b>${d.sin_opciones.join(', ')}</b>. Prueba con otra dieta, otro alérgeno o más presupuesto.`
+                    : `Con <b>${dinero(d.presupuesto)}</b> no alcanza para armar desayuno, almuerzo y cena. Necesitas al menos <b>${dinero(d.presupuesto_minimo)}</b>.`;
+                caja.innerHTML = `<div class="aviso">${msg}</div>`;
+                return;
+            }
+
+            const t = d.totales, meta = d.objetivo_kcal;
+            const pct = Math.min(t.kcal / meta, 1);
+            const R = 80, C = 2 * Math.PI * R;
+            const dif = d.diferencia_kcal;
+            let estado, cls = '';
+            if (Math.abs(dif) <= 100) { estado = '✅ Estás muy cerca de tu meta.'; cls = 'bien'; }
+            else if (dif > 0) estado = `Te faltan ≈${dif} kcal para tu meta; el catálogo actual no tiene más opciones dentro de tu presupuesto.`;
+            else estado = `Te pasas ≈${Math.abs(dif)} kcal de tu meta.`;
+
+            const orden = ['desayuno', 'almuerzo', 'cena'];
+            const kcalM = orden.map(m => d.comidas[m] ? d.comidas[m].kcal : 0);
+            const totalK = kcalM.reduce((a, b) => a + b, 0) || 1;
+            const cls3 = ['c-des', 'c-alm', 'c-cen'];
+            const gastoPct = Math.min(100, Math.round(t.precio / d.presupuesto * 100));
+
+            let comidas = '';
+            orden.forEach(m => {
+                const c = d.comidas[m], ui = MOM[m];
+                if (!c) {
+                    comidas += `<div class="card meal vacia ${ui.clase}"><span class="eyebrow">${ui.icono} ${ui.titulo}</span><p>Sin opciones con este presupuesto o estos filtros.</p></div>`;
                     return;
                 }
+                comidas += `<div class="card meal ${ui.clase}">
+                    <span class="eyebrow">${ui.icono} ${ui.titulo}</span>
+                    <h4>${esc(c.plato)}</h4>
+                    <p class="where">${esc(c.lugar)}${c.distancia_m != null ? ' · 📍 ' + distancia(c.distancia_m) : ''}<br>${esc(c.direccion)}</p>
+                    <div class="nums"><b>${dinero(c.precio)}</b><small>⚡ ≈${c.kcal} kcal<br>💪 ${c.prot} g prot.</small></div>
+                    ${c.latitud != null ? `<a class="link-btn" href="${rutaGoogle(c.latitud, c.longitud)}" target="_blank" rel="noopener">Cómo llegar ↗</a>` : ''}
+                </div>`;
+            });
 
-                let html = '<div class="grid grid-cols-1 md:grid-cols-3 gap-4">';
-                Object.keys(MOMENTOS_UI).forEach(m => {
-                    const c = d.comidas[m];
-                    const ui = MOMENTOS_UI[m];
-                    if (c) {
-                        html += `
-                        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50">
-                            <p class="text-xs font-bold uppercase tracking-wider text-emerald-700">${ui.icono} ${ui.titulo}</p>
-                            <h4 class="font-bold text-sm text-slate-900 mt-1">${c.plato}</h4>
-                            <p class="text-xs text-slate-600">${c.lugar}</p>
-                            <p class="text-[10px] text-slate-400 truncate">${c.direccion}</p>
-                            <div class="flex justify-between items-center mt-3">
-                                <span class="text-sm font-black text-emerald-700">${fmt(c.precio)}</span>
-                                <span class="text-[11px] text-slate-500">⚡ ≈${c.kcal} kcal | 💪 ${c.prot} g</span>
-                            </div>
-                        </div>`;
-                    } else {
-                        html += `
-                        <div class="border border-dashed border-slate-300 rounded-2xl p-4 text-xs text-slate-400">
-                            <p class="font-bold uppercase tracking-wider">${ui.icono} ${ui.titulo}</p>
-                            <p class="mt-1">Sin opciones para estos filtros.</p>
-                        </div>`;
-                    }
-                });
-                html += '</div>';
-
-                const dif = d.diferencia_kcal;
-                let estado;
-                if (Math.abs(dif) <= 100) estado = 'Estás muy cerca de tu meta.';
-                else if (dif > 0) estado = 'Te faltan ≈' + dif + ' kcal para tu meta (' + d.objetivo_kcal + ' kcal); el catálogo actual no tiene más opciones dentro de tu presupuesto.';
-                else estado = 'Te pasas ≈' + Math.abs(dif) + ' kcal de tu meta (' + d.objetivo_kcal + ' kcal).';
-
-                html += `
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-wrap gap-x-8 gap-y-1 items-center">
-                        <span class="text-sm font-bold text-emerald-900">Total del día: ${fmt(d.totales.precio)}</span>
-                        <span class="text-sm font-bold text-emerald-900">⚡ ≈${d.totales.kcal} kcal</span>
-                        <span class="text-sm font-bold text-emerald-900">💪 ${d.totales.prot} g proteína</span>
-                        <span class="text-xs text-emerald-800 w-full">${estado}</span>
-                    </div>`;
-                if (d.sin_opciones.length > 0) {
-                    html += '<p class="text-xs text-amber-700">Sin opciones para: ' + d.sin_opciones.join(', ') + '.</p>';
-                }
-                caja.innerHTML = html;
-            } catch (error) {
-                console.error('Error calculando menú:', error);
-                caja.innerHTML = '<p class="text-xs text-red-500">Error al calcular el menú.</p>';
-            }
+            caja.innerHTML = `
+                <div class="card summary">
+                    <div class="ring" role="img" aria-label="${t.kcal} de ${meta} kilocalorías">
+                        <svg viewBox="0 0 190 190"><circle class="bg" cx="95" cy="95" r="${R}" fill="none" stroke-width="16"/>
+                            <circle class="fg ${t.kcal > meta ? 'over' : ''}" id="anillo" cx="95" cy="95" r="${R}" fill="none" stroke-width="16"
+                                stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>
+                        <div class="ring-text"><b>${t.kcal.toLocaleString('es-CL')}</b><span>de ${meta.toLocaleString('es-CL')} kcal</span></div>
+                    </div>
+                    <div class="stats">
+                        <div class="stat">
+                            <div class="stat-top">Reparto de calorías <span>${orden.map((m, i) => kcalM[i] ? Math.round(kcalM[i] / totalK * 100) + '%' : '').filter(Boolean).join(' · ')}</span></div>
+                            <div class="bar">${orden.map((m, i) => `<i class="${cls3[i]}" style="width:${kcalM[i] / totalK * 100}%"></i>`).join('')}</div>
+                            <div class="bar-legend"><em style="color:var(--des)">Desayuno</em><em style="color:var(--accent)">Almuerzo</em><em style="color:var(--primary)">Cena</em></div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-top">Gasto del día <span>${dinero(t.precio)} de ${dinero(d.presupuesto)}</span></div>
+                            <div class="bar"><i style="width:${gastoPct}%;background:var(--primary)"></i></div>
+                        </div>
+                        <div class="stat-top">Proteína estimada <span>💪 ${t.prot} g</span></div>
+                        <div class="estado ${cls}">${estado}</div>
+                    </div>
+                </div>
+                <div class="meals">${comidas}</div>
+                <div class="actions">
+                    ${d.variantes > 1 ? `<button class="btn ghost" onclick="calcularMenuDia(${(d.variante + 1) % d.variantes})">🔄 Otra combinación (${d.variante + 1}/${d.variantes})</button>` : ''}
+                    ${d.sin_opciones.length ? `<span class="nota">Sin opciones para: ${d.sin_opciones.join(', ')}.</span>` : ''}
+                </div>`;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const a = $('anillo'); if (a) a.style.strokeDashoffset = (C * (1 - pct)).toFixed(1);
+            }));
+        } catch (error) {
+            console.error('Error calculando menú:', error);
+            caja.innerHTML = '<div class="aviso">Error al calcular el menú. Revisa que el servidor siga corriendo.</div>';
         }
-    </script>
+    }
+
+    /* ====================== Inicio ====================== */
+    document.addEventListener('DOMContentLoaded', () => {
+        pintarTema();
+        iniciarMapa();
+        pintarTema();
+        $('presupuesto').addEventListener('input', () => { actualizarPresupuesto(); buscarConRetraso(); });
+        ['seg-tipo', 'seg-alerg', 'seg-momento'].forEach(id => $(id).addEventListener('change', buscarConRetraso));
+        $('orden').addEventListener('change', buscarLocalizaciones);
+        actualizarPresupuesto();
+        buscarLocalizaciones();
+    });
+</script>
 </body>
 </html>
